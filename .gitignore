@@ -1,0 +1,56 @@
+# --- Java generales ---
+*.class
+*.log
+*.tmp
+*.bak
+*.swp
+
+# --- Ant ---
+/build/
+/dist/
+/target/
+/out/
+
+# Si Ant genera reports o coverage
+/test/report/
+/junit-reports/
+/coverage/
+
+# --- NetBeans (proyecto Ant típico) ---
+/nbproject/private/
+/nbproject/Makefile-*.mk
+/nbproject/Package-*.bash
+/nbproject/Package-*.bat
+/nbproject/Package-*.cfg
+
+# NetBeans build (a veces vuelve a crear estas carpetas)
+/build/classes/
+/build/test/
+/build/web/
+/build/tmp/
+
+# --- IDEs comunes ---
+# IntelliJ / IDEA
+/.idea/
+/*.iml
+/out/
+
+# VS Code
+/.vscode/
+
+# Eclipse
+/.classpath
+/.project
+/.settings/
+
+# --- Sistema operativo ---
+# macOS
+.DS_Store
+# Windows
+Thumbs.db
+desktop.ini
+
+# --- Dependencias externas (si las guardas localmente) ---
+/lib/*.jar~
+/lib/*-sources.jar
+/lib/*-javadoc.jar
