@@ -1,0 +1,439 @@
+@startuml Damas_Chinas_UML
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+title Diagrama de Clases - Sistema de Damas Chinas\n(Arquitectura Cliente-Servidor con Patrones de Diseño)
+
+' ================== PAQUETE INTERFAZ ==================
+package "interfaz" #LightBlue {
+    class VentanaInicio {
+        - txtNombre : JTextField
+        - txtServidor : JTextField
+        - txtPuerto : JTextField
+        - btnConectar : JButton
+        - btnCrearServidor : JButton
+        - btnEstadisticas : JButton
+        + VentanaInicio()
+        - inicializarComponentes() : void
+        - configurarVentana() : void
+        - conectarAlServidor() : void
+        - crearServidor() : void
+        - mostrarEstadisticas() : void
+        + {static} main(args : String[]) : void
+    }
+
+    class VentanaSalaEspera {
+        - cliente : Cliente
+        - nombreJugador : String
+        - panelJugadores : JPanel
+        - comboColores : JComboBox
+        - btnIniciar : JButton
+        - jugadoresConectados : List<InfoJugadorSala>
+        + VentanaSalaEspera(cliente : Cliente, nombre : String)
+        - inicializarComponentes() : void
+        - cargarColoresDisponibles() : void
+        - elegirColor() : void
+        - iniciarJuego() : void
+        + actualizarListaJugadores(jugadores : List) : void
+    }
+
+    class VentanaJuego {
+        - cliente : Cliente
+        - controlador : ControladorJuego
+        - panelTablero : PanelTablero
+        - lblTurno : JLabel
+        - tablero : Tablero
+        + VentanaJuego(cliente : Cliente)
+        - inicializarComponentes() : void
+        - configurarVentana() : void
+        + actualizarTablero(tablero : Tablero) : void
+        + mostrarGanador(ganador : Jugador) : void
+    }
+
+    class PanelTablero {
+        - tablero : Tablero
+        - fichaSeleccionada : Posicion
+        - jugadorLocal : Jugador
+        - RADIO_FICHA : int
+        + PanelTablero()
+        + setTablero(tablero : Tablero) : void
+        # paintComponent(g : Graphics) : void
+        - dibujarTablero(g2d : Graphics2D) : void
+        - dibujarFichas(g2d : Graphics2D) : void
+        - calcularCoordenadas(pos : Posicion) : Point
+        - manejarClick(e : MouseEvent) : void
+    }
+
+    class VentanaEstadisticas {
+        - tablaEstadisticas : JTable
+        - modeloTabla : DefaultTableModel
+        - partidaDAO : PartidaDAO
+        + VentanaEstadisticas()
+        - inicializarComponentes() : void
+        - cargarEstadisticas() : void
+        - actualizarTabla(datos : List) : void
+    }
+}
+
+' ================== PAQUETE RED ==================
+package "red" #LightGreen {
+    class Servidor {
+        - {static} PUERTO : int = 5000
+        - serverSocket : ServerSocket
+        - clientes : List<ClienteHandler>
+        - controlador : ControladorJuego
+        - ejecutando : boolean
+        + Servidor()
+        + iniciar() : void
+        + detener() : void
+        + broadcastMensaje(msg : Mensaje, rem : ClienteHandler) : void
+        + broadcastATodos(msg : Mensaje) : void
+        + broadcastListaJugadores() : void
+        + removerCliente(cliente : ClienteHandler) : void
+        + hayJugadoresSuficientes(min : int) : boolean
+        + obtenerJugadores() : List<Jugador>
+        + getControlador() : ControladorJuego
+        + {static} main(args : String[]) : void
+    }
+
+    class Cliente {
+        - socket : Socket
+        - out : ObjectOutputStream
+        - in : ObjectInputStream
+        - nombreJugador : String
+        - conectado : boolean
+        - ventanaJuego : VentanaJuego
+        + Cliente(servidor : String, puerto : int, nombre : String)
+        + enviarMensaje(mensaje : Mensaje) : void
+        - recibirMensajes() : void
+        - procesarMensaje(mensaje : Mensaje) : void
+        + isConectado() : boolean
+        + desconectar() : void
+    }
+
+    class ClienteHandler {
+        - socket : Socket
+        - servidor : Servidor
+        - out : ObjectOutputStream
+        - in : ObjectInputStream
+        - jugador : Jugador
+        - conectado : boolean
+        + ClienteHandler(socket : Socket, servidor : Servidor)
+        + run() : void
+        - procesarMensaje(mensaje : Mensaje) : void
+        + enviarMensaje(mensaje : Mensaje) : void
+        + getJugador() : Jugador
+        + isConectado() : boolean
+        + cerrar() : void
+    }
+
+    class Mensaje <<Serializable>> {
+        - tipo : TipoMensaje
+        - contenido : Object
+        + Mensaje(tipo : TipoMensaje, contenido : Object)
+        + getTipo() : TipoMensaje
+        + getContenido() : Object
+        + getContenidoComo(clase : Class<T>) : T
+    }
+
+    enum TipoMensaje {
+        CONEXION
+        DESCONEXION
+        LISTA_JUGADORES
+        ELEGIR_COLOR
+        INICIAR_JUEGO
+        MOVIMIENTO
+        ACTUALIZAR_TABLERO
+        TURNO_ACTUAL
+        GANADOR
+        JUGADOR_DESCONECTADO
+    }
+
+    class InfoJugadorSala <<Serializable>> {
+        - nombre : String
+        - color : String
+        - listo : boolean
+        + InfoJugadorSala(nombre : String, color : String, listo : boolean)
+        + getNombre() : String
+        + getColor() : String
+        + isListo() : boolean
+    }
+}
+
+' ================== PAQUETE CONTROL ==================
+package "control" #LightYellow {
+    class ControladorJuego {
+        - tablero : Tablero
+        - partidaActual : Partida
+        - jugadorDAO : JugadorDAO
+        - partidaDAO : PartidaDAO
+        - estado : EstadoJuego
+        + ControladorJuego()
+        + iniciarNuevaPartida(jugadores : List<Jugador>) : void
+        + procesarMovimiento(origen : Posicion, destino : Posicion) : boolean
+        - finalizarPartida(ganador : Jugador) : void
+        + getJugadorTurnoActual() : Jugador
+        + esMovimientoValido(origen : Posicion, destino : Posicion) : boolean
+        + mostrarEstadisticasJugador(jugador : Jugador) : void
+        + getTablero() : Tablero
+        + getEstado() : EstadoJuego
+    }
+
+    enum EstadoJuego {
+        ESPERANDO_JUGADORES
+        EN_JUEGO
+        FINALIZADO
+    }
+
+    class GestorPartidas {
+        - partidas : Map<Integer, ControladorJuego>
+        + GestorPartidas()
+        + crearPartida() : int
+        + obtenerPartida(id : int) : ControladorJuego
+        + eliminarPartida(id : int) : void
+        + obtenerPartidasActivas() : List<Integer>
+    }
+}
+
+' ================== PAQUETE LOGICA DE NEGOCIO ==================
+package "logicaNegocio" #LightCoral {
+    class Tablero <<Serializable>> {
+        - casillas : Map<String, Ficha>
+        - jugadores : List<Jugador>
+        - observadores : List<ObservadorTablero>
+        - turnoActual : int
+        - {static} COLORES : String[]
+        + Tablero()
+        - inicializarEstructuraEstrella() : void
+        - obtenerTodasLasPosicionesValidas() : Set<Posicion>
+        + inicializarJuego(jugadores : List<Jugador>) : void
+        - colocarFichasInicialesPorColor() : void
+        - getTrianguloPorColor(color : String) : int
+        - getPosicionesTriangulo(triangulo : int) : List<Posicion>
+        + moverFicha(origen : Posicion, destino : Posicion) : boolean
+        + siguienteTurno() : void
+        + haGanado(jugador : Jugador) : boolean
+        - getTrianguloDestinoParaColor(color : String) : int
+        + obtenerGanador() : Jugador
+        + juegoTerminado() : boolean
+        + getFicha(fila : int, col : int) : Ficha
+        + existePosicion(fila : int, col : int) : boolean
+        + agregarObservador(obs : ObservadorTablero) : void
+        - notificarObservadores() : void
+    }
+
+    class ValidadorMovimientos {
+        + {static} esMovimientoValido(tablero : Tablero, origen : Posicion, destino : Posicion) : boolean
+        - {static} esAdyacente(p1 : Posicion, p2 : Posicion) : boolean
+        - {static} esSalto(tablero : Tablero, origen : Posicion, destino : Posicion) : boolean
+        - {static} DIRECCIONES : int[][]
+    }
+
+    class Jugador <<Serializable>> {
+        - idJugador : int
+        - nombre : String
+        - color : String
+        + Jugador(nombre : String)
+        + getIdJugador() : int
+        + setIdJugador(id : int) : void
+        + getNombre() : String
+        + getColor() : String
+        + setColor(color : String) : void
+        + equals(obj : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Ficha <<Serializable>> {
+        - propietario : Jugador
+        - posicion : Posicion
+        - enZonaObjetivo : boolean
+        + Ficha(propietario : Jugador, posicion : Posicion)
+        + getPropietario() : Jugador
+        + getPosicion() : Posicion
+        + setPosicion(pos : Posicion) : void
+        + isEnZonaObjetivo() : boolean
+        + setEnZonaObjetivo(en : boolean) : void
+    }
+
+    class Posicion <<Serializable>> {
+        - fila : int
+        - columna : int
+        + Posicion(fila : int, columna : int)
+        + getFila() : int
+        + getColumna() : int
+        + toString() : String
+        + equals(obj : Object) : boolean
+        + hashCode() : int
+    }
+
+    class Partida <<Serializable>> {
+        - idPartida : int
+        - fechaInicio : Date
+        - fechaFin : Date
+        - numeroJugadores : int
+        - ganador : Jugador
+        + Partida(numeroJugadores : int)
+        + finalizarPartida(ganador : Jugador) : void
+        + getIdPartida() : int
+        + setIdPartida(id : int) : void
+        + getFechaInicio() : Date
+        + getGanador() : Jugador
+    }
+}
+
+' ================== PAQUETE ACCESO DATOS ==================
+package "accesodatos" #Lavender {
+    class JugadorDAO {
+        + JugadorDAO()
+        + obtenerOCrearJugador(nombre : String) : Jugador
+        + obtenerJugador(id : int) : Jugador
+        + insertarJugador(jugador : Jugador) : int
+        + actualizarEstadisticas(id : int) : void
+        - mapearResultSet(rs : ResultSet) : Jugador
+    }
+
+    class PartidaDAO {
+        + PartidaDAO()
+        + insertarPartida(partida : Partida) : int
+        + registrarJugadorEnPartida(idPartida : int, jugador : Jugador, color : String) : void
+        + finalizarPartida(idPartida : int, idGanador : int) : void
+        + obtenerPartida(id : int) : Partida
+        + obtenerEstadisticas() : List<Map<String, Object>>
+    }
+}
+
+' ================== PAQUETE DATOS ==================
+package "datos" #PaleGreen {
+    class ConexionDB <<Singleton>> {
+        - {static} instancia : ConexionDB
+        - conexion : Connection
+        - {static} URL : String
+        - {static} USUARIO : String
+        - {static} PASSWORD : String
+        - ConexionDB()
+        + {static} getInstance() : ConexionDB
+        + getConexion() : Connection
+        + cerrarConexion() : void
+        - conectar() : void
+    }
+}
+
+' ================== PAQUETE PATRONES ==================
+package "patrones" #LightGoldenRodYellow {
+    interface ObservadorTablero <<interface>> {
+        + {abstract} actualizarTablero(tablero : Tablero) : void
+    }
+
+    class IteradorFichas {
+        - tablero : Tablero
+        - jugador : Jugador
+        - fichas : List<Ficha>
+        - indiceActual : int
+        + IteradorFichas(tablero : Tablero, jugador : Jugador)
+        + hasNext() : boolean
+        + next() : Ficha
+    }
+
+    class ColeccionFichas {
+        - fichas : List<Ficha>
+        + ColeccionFichas(tablero : Tablero, jugador : Jugador)
+        + crearIterador() : IteradorFichas
+        + agregarFicha(ficha : Ficha) : void
+        + obtenerFichas() : List<Ficha>
+    }
+}
+
+' ================== RELACIONES ==================
+
+' Relaciones de Interfaz
+VentanaInicio ..> Cliente : <<crea>>
+VentanaInicio ..> VentanaSalaEspera : <<abre>>
+VentanaInicio ..> VentanaEstadisticas : <<abre>>
+VentanaSalaEspera --> Cliente : usa
+VentanaSalaEspera ..> InfoJugadorSala : <<usa>>
+VentanaJuego --> Cliente : usa
+VentanaJuego --> ControladorJuego : usa
+VentanaJuego *-- PanelTablero : contiene
+VentanaJuego ..|> ObservadorTablero : <<implementa>>
+PanelTablero --> Tablero : renderiza
+VentanaEstadisticas --> PartidaDAO : consulta
+
+' Relaciones de Red
+Servidor *-- ClienteHandler : administra
+Servidor --> ControladorJuego : usa
+Cliente --> Mensaje : envía/recibe
+Cliente --> VentanaJuego : actualiza
+ClienteHandler --> Servidor : notifica
+ClienteHandler --> Mensaje : procesa
+ClienteHandler --> Jugador : representa
+Mensaje --> TipoMensaje : tipo
+Mensaje ..> InfoJugadorSala : <<transporta>>
+
+' Relaciones de Control
+ControladorJuego *-- Tablero : posee
+ControladorJuego --> Partida : gestiona
+ControladorJuego --> JugadorDAO : usa
+ControladorJuego --> PartidaDAO : usa
+ControladorJuego --> EstadoJuego : tiene
+GestorPartidas o-- ControladorJuego : administra
+
+' Relaciones de Lógica de Negocio
+Tablero *-- "121" Ficha : contiene
+Tablero o-- "2..6" Jugador : tiene
+Tablero --> ObservadorTablero : notifica
+Tablero ..> ValidadorMovimientos : <<valida con>>
+Ficha o-- Jugador : pertenece
+Ficha o-- Posicion : ubicada en
+Partida o-- Jugador : ganador
+ValidadorMovimientos ..> Tablero : <<consulta>>
+ValidadorMovimientos ..> Posicion : <<usa>>
+
+' Relaciones de Acceso a Datos
+JugadorDAO ..> ConexionDB : <<usa>>
+JugadorDAO ..> Jugador : <<persiste>>
+PartidaDAO ..> ConexionDB : <<usa>>
+PartidaDAO ..> Partida : <<persiste>>
+
+' Relaciones de Patrones
+IteradorFichas --> Tablero : itera sobre
+IteradorFichas --> Jugador : filtra por
+IteradorFichas --> Ficha : retorna
+ColeccionFichas --> IteradorFichas : crea
+ColeccionFichas --> Tablero : consulta
+ControladorJuego ..> IteradorFichas : <<usa>>
+
+' Notas explicativas
+note top of ConexionDB
+  <b>Patrón Singleton</b>
+  Garantiza una única
+  conexión a Oracle DB
+end note
+
+note right of ObservadorTablero
+  <b>Patrón Observer</b>
+  Notifica cambios del
+  tablero a la interfaz
+end note
+
+note bottom of IteradorFichas
+  <b>Patrón Iterator</b>
+  Recorre fichas sin
+  exponer estructura
+end note
+
+note top of JugadorDAO
+  <b>Patrón DAO</b>
+  Abstrae acceso a
+  base de datos
+end note
+
+note bottom of Tablero
+  <b>Tablero de 121 posiciones</b>
+  - Hexágono central: 61
+  - 6 triángulos: 60 (10 c/u)
+  Sistema hexagonal offset
+end note
+
+@enduml
